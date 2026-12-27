@@ -1,0 +1,79 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>MeetSpace</title>
+<link rel=stylesheet href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Nunito:wght@600;800&display=swap"><link rel=stylesheet href=style.css>
+<script src=ui.js></script><script src=/socket.io/socket.io.js></script>
+<span class=float style=left:3%;top:18%>🌸</span><span class=float style=right:5%;top:30%;animation-delay:-3s>🦋</span><span class=float style=left:8%;bottom:14%;animation-delay:-5s>🌿</span><span class=float style=right:9%;bottom:20%;animation-delay:-2s>⭐</span>
+<header><h2>🫧 MeetSpace</h2><span><b id=timer></b> <button onclick=night() aria-label="Night theme">🌙</button> <span id=status></span> <button onclick="sessionStorage.clear();location.reload()">Log out</button></span></header>
+<div id=knocks></div><div id=lobby class=box><h1 id=hello>Welcome ✨</h1><p id=quote></p><div class=home><div><div class=tile><video id=preview class=mirror autoplay muted playsinline></video></div>
+<p><button id=lm onclick="toggle('mic')">🎤</button> <button id=lc onclick="toggle('cam')">📷</button></p>
+<input id=code maxlength=30 placeholder="room code"><button onclick=newCode()>🎲 new room</button><p><button class=on id=joinBtn onclick=join()>Join the vibe 🚀</button></p></div><div><h3>Your recent rooms 🏡</h3><div id=recent></div><p><button onclick=askNotify()>🔔 Meeting alerts</button></p></div></div></div>
+<div id=room hidden><div id=main><div id=videos></div>
+<div id=boardWrap hidden><p><input type=color id=color value=#ff4f9a aria-label=Colour> <select id=tool aria-label=Tool><option>Pen<option>Eraser<option>Text</select> <input id=words placeholder="text, then tap board"> <button onclick="s.emit('clear')">Clear</button> <button onclick=save()>Save PNG</button></p><canvas id=board width=1000 height=560></canvas></div></div>
+<aside id=side><p><button onclick="tab('chat')">💬 Chat</button> <button onclick="tab('people')">👯 People</button> <button onclick="tab('files')">📎 Files</button></p>
+<section id=chat></section><section id=people hidden></section><section id=files hidden><input type=file onchange="sendFile(this.files[0]);this.value=''"><p><small>Up to 25 MB, sent directly to people in the call.</small></p></section>
+<input id=msg maxlength=500 placeholder="say something… (Enter)" onkeydown="if(event.key==='Enter'&&this.value){s.emit('chat',this.value);this.value=''}"></aside></div>
+<nav id=bar hidden><button id=bm onclick="toggle('mic')">🎤 Mic</button><button id=bc onclick="toggle('cam')">📷 Cam</button><button id=bs onclick=share()>🖥️ Share</button><button id=bh onclick="toggle('hand')">✋ Hand</button><button onclick="$('#boardWrap').hidden=!$('#boardWrap').hidden">🎨 Board</button><select aria-label=Reaction onchange="s.emit('react',this.value);this.selectedIndex=0"><option>😊 React<option>💖<option>😂<option>👏<option>🎉<option>👍<option>✨</select><button id=br onclick=record()>⏺️ Record</button><button onclick=invite()>🔗 Invite</button><button class=off onclick=location.reload()>👋 Leave</button></nav>
+<script>
+let s,stream=new MediaStream,screenTrack,joined=false,queue=Promise.resolve(),last;
+const peers={},users={},state={mic:false,cam:false,hand:false,screen:false,rec:false},ctx=$('#board').getContext('2d');
+const track=k=>k==='video'&&screenTrack||stream.getTracks().find(t=>t.kind===k)||null;
+async function media(){for(const c of [{audio:true},{video:true}])try{(await navigator.mediaDevices.getUserMedia(c)).getTracks().forEach(t=>stream.addTrack(t))}catch{}
+state.mic=!!track('audio');state.cam=!!track('video');$('#preview').srcObject=stream;paint();if(!state.mic&&!state.cam)toast('No camera or mic. You can still join, chat and watch.')}
+function paint(){for(const [ids,k] of [['#lm,#bm','mic'],['#lc,#bc','cam']])document.querySelectorAll(ids).forEach(b=>b.className=state[k]?'':'off');$('#bh').className=state.hand?'on':'';$('#bs').className=state.screen?'on':'';$('#br').className=state.rec?'off':''}
+function toggle(k){if(k==='hand')state.hand=!state.hand;else{const t=stream.getTracks().find(t=>t.kind===(k==='mic'?'audio':'video'));if(!t)return toast('No '+(k==='mic'?'microphone':'camera')+' available.');state[k]=t.enabled=!t.enabled}sync()}
+function sync(){paint();s?.emit('state',state);if(joined)draw()}
+function newCode(){const r=()=>[...crypto.getRandomValues(new Uint8Array(3))].map(n=>'abcdefghijkmnpqrstuvwxyz'[n%24]).join('');$('#code').value=r()+'-'+r()}
+function invite(){const u=location.origin+'/?room='+$('#code').value;navigator.clipboard?.writeText(u);toast('Invite link: '+u)}
+function tab(n){for(const i of ['chat','people','files'])$('#'+i).hidden=i!==n;$('#msg').hidden=n!=='chat'}
+function tile(id){let t=document.getElementById('t'+id);if(!t){t=document.createElement('div');t.id='t'+id;t.innerHTML='<video autoplay playsinline></video><span class=tag></span>';$('#videos').append(t)}return t}
+function draw(){const all=[['me',{name:me+' (you)',...state}],...Object.entries(users)];
+for(const [id,u] of all){const t=tile(id),v=t.firstChild;t.className='tile'+(u.screen?' screen':'');v.className=id==='me'&&!u.screen?'mirror':'';v.style.opacity=u.cam||u.screen?1:0;t.lastChild.textContent=(u.hand?'✋ ':'')+u.name+(u.mic?'':' 🔇')+(u.cam||u.screen?'':' 🙈')+(u.rec?' 🔴 REC':'')+(id===host?' 👑':'');t.onclick=()=>t.toggleAttribute('data-pin')}
+$('#people').innerHTML=all.map(([id,u])=>`<p>${u.hand?'✋':'🌸'} ${u.name} ${u.mic?'🎤':'🔇'} ${u.cam?'📷':''} ${host===s.id&&id!=='me'?`<button onclick="s.emit('remove','${id}')">Remove</button>`:''}</p>`).join('');$('#status').textContent=`👯 ${all.length} · ${$('#code').value}`}
+function local(){const v=tile('me').firstChild;v.muted=true;v.srcObject=new MediaStream([track('audio'),track('video')].filter(Boolean))}
+function peer(id){const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}),ms=new MediaStream,p=peers[id]={pc};draw();
+pc.ontrack=e=>{ms.addTrack(e.track);const v=tile(id).firstChild;v.srcObject=ms;v.play().catch(()=>{})};pc.onicecandidate=e=>e.candidate&&s.emit('signal',id,{ice:e.candidate});pc.ondatachannel=e=>channel(id,e.channel);
+pc.onconnectionstatechange=()=>pc.connectionState==='failed'&&toast('Could not connect to '+users[id]?.name+'. The network may need a TURN server.');return p}
+function channel(id,c){peers[id].dc=c;c.binaryType='arraybuffer';let meta,parts=[],size=0;c.onmessage=({data})=>{if(typeof data==='string'){if(data!=='end'){meta=JSON.parse(data);parts=[];size=0;return}if(meta&&typeof meta.name==='string'&&!unsafe(meta.name))addFile(meta.name,new Blob(parts),users[id]?.name);meta=null;return}size+=data.byteLength;if(size>26e6){meta=null;parts=[]}else parts.push(data)}}
+function addFile(name,blob,from){const p=document.createElement('p'),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.textContent='⬇️ '+name;p.append(a,` (${Math.ceil(blob.size/1024)} KB, from ${from})`);$('#files').append(p);toast('New file: '+name)}
+function sendFile(f){if(!f||!f.size||f.size>25e6||unsafe(f.name))return toast('Choose a safe file up to 25 MB (no programs or scripts).');queue=queue.then(async()=>{const list=Object.values(peers).filter(p=>p.dc?.readyState==='open');if(!list.length)return toast('No one else is connected yet.');const buf=await f.arrayBuffer();
+for(const {dc} of list)try{dc.send(JSON.stringify({name:f.name}));for(let i=0;i<buf.byteLength;i+=16384){while(dc.bufferedAmount>1e6)await new Promise(r=>setTimeout(r,50));dc.send(buf.slice(i,i+16384))}dc.send('end')}catch{toast('A transfer was interrupted.')}addFile(f.name,f,'you')})}
+function setVideo(){for(const {pc} of Object.values(peers))pc.getTransceivers().find(t=>t.receiver.track.kind==='video')?.sender.replaceTrack(track('video'));local()}
+async function share(){const stop=()=>{screenTrack?.stop();screenTrack=null;state.screen=false;setVideo();sync()};if(screenTrack)return stop();if(!navigator.mediaDevices?.getDisplayMedia)return toast('Screen sharing isn’t supported on this device.');
+try{screenTrack=(await navigator.mediaDevices.getDisplayMedia({video:true})).getVideoTracks()[0]}catch{return}screenTrack.onended=stop;state.screen=true;setVideo();sync()}
+function line([a,b,c,d,col,w,t]){ctx.lineCap='round';if(t){ctx.fillStyle=col;ctx.font='28px sans-serif';return ctx.fillText(t,a,b)}ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke()}
+const pos=e=>{const r=$('#board').getBoundingClientRect();return[(e.clientX-r.left)*1000/r.width,(e.clientY-r.top)*560/r.height]},put=l=>{line(l);s.emit('draw',l)};
+$('#board').onpointerdown=e=>{const p=pos(e),t=$('#words').value.trim();if($('#tool').value!=='Text')return last=p;if(t)put([...p,...p,$('#color').value,1,t])};onpointerup=onpointercancel=()=>last=null;
+$('#board').onpointermove=e=>{if(!last)return;const p=pos(e),er=$('#tool').value==='Eraser';put([...last,...p,er?'#ffffff':$('#color').value,er?32:4]);last=p};
+function save(){const c=document.createElement('canvas');c.width=1000;c.height=560;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1000,560);x.drawImage($('#board'),0,0);const a=document.createElement('a');a.href=c.toDataURL();a.download='board.png';a.click()}
+function join(){const code=$('#code').value.trim().toLowerCase();if(!/^[a-z0-9-]{3,30}$/.test(code))return toast('Room code: 3-30 letters, numbers or dashes.');$('#code').value=code;$('#joinBtn').disabled=true;s=io({auth:{token}});
+s.on('connect',()=>s.emit('join',code,state));
+s.on('wait',()=>toast('Knock knock 🚪 waiting for the host to let you in…'));
+s.on('knock',(id,n)=>{alertMe(n+' wants to join');const d=document.createElement('div');d.id='k'+id;d.className='box';d.innerHTML=`🚪 <b>${n}</b> wants to join <button class=on>Let in</button> <button class=off>Deny</button>`;d.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{s.emit('admit',id,!i);d.remove()});$('#knocks').append(d)});
+s.on('unknock',id=>document.getElementById('k'+id)?.remove());
+s.on('host',id=>{host=id;draw()});s.on('bye',m=>{alert(m);location.reload()});
+s.on('connect_error',()=>{sessionStorage.clear();location.reload()});s.on('disconnect',()=>{alert('Connection lost. Please join again.');location.reload()});
+s.on('full',()=>{alert('This room is full.');location.reload()});
+s.on('user',u=>{if(!users[u.id]&&peers[u.id]===undefined)(toast(u.name+' is here 👋'),alertMe(u.name+' joined'));users[u.id]=u;draw()});
+s.on('peers',list=>{joined=true;$('#lobby').hidden=true;$('#room').hidden=$('#bar').hidden=false;draw();local();const t0=Date.now();setInterval(()=>{const n=(Date.now()-t0)/1e3|0;$('#timer').textContent='⏱️ '+(n/60|0)+':'+String(n%60).padStart(2,'0')},1e3);list.forEach(async id=>{const p=peer(id);for(const k of ['audio','video'])p.pc.addTransceiver(k).sender.replaceTrack(track(k));channel(id,p.pc.createDataChannel('files'));await p.pc.setLocalDescription();s.emit('signal',id,{sdp:p.pc.localDescription})})});
+s.on('signal',async(id,d)=>{const p=peers[id]||peer(id);if(d.ice)return p.pc.addIceCandidate(d.ice).catch(()=>{});await p.pc.setRemoteDescription(d.sdp);if(d.sdp.type==='offer'){for(const t of p.pc.getTransceivers()){t.direction='sendrecv';await t.sender.replaceTrack(track(t.receiver.track.kind))}await p.pc.setLocalDescription();s.emit('signal',id,{sdp:p.pc.localDescription})}});
+s.on('left',id=>{peers[id]?.pc.close();delete peers[id];delete users[id];document.getElementById('t'+id)?.remove();draw()});
+s.on('chat',c=>{const p=document.createElement('p');p.innerHTML=`<b>${c.name}</b> <small>${new Date(c.at).toLocaleTimeString([],{timeStyle:'short'})}</small><br>${esc(c.m)}`;$('#chat').append(p);p.scrollIntoView({block:'nearest'});if($('#chat').hidden)toast('💬 '+c.name);if(c.name!==me)alertMe(c.name+' sent a message')});
+s.on('react',(n,e)=>{const d=document.createElement('div');d.className='pop';d.textContent=e;d.title=n;d.style.left=10+Math.random()*70+'%';document.body.append(d);setTimeout(()=>d.remove(),2600)});
+s.on('board',b=>{ctx.clearRect(0,0,1000,560);b.forEach(line)});s.on('draw',line)}
+let host,audio,recorder;
+function night(){document.body.classList.toggle('night')}
+const meters=new Map();
+setInterval(()=>{if(!joined)return;audio??=new AudioContext;for(const id of ['me',...Object.keys(users)]){const t=tile(id),a=t.firstChild.srcObject?.getAudioTracks()[0];if(!a)continue;let m=meters.get(a);if(!m){m=audio.createAnalyser();audio.createMediaStreamSource(new MediaStream([a])).connect(m);meters.set(a,m)}const d=new Uint8Array(m.fftSize);m.getByteTimeDomainData(d);t.toggleAttribute('data-talk',d.some(v=>Math.abs(v-128)>12))}},250);
+async function record(){if(recorder)return recorder.stop();if(!window.MediaRecorder||!navigator.mediaDevices.getDisplayMedia)return toast('Recording isn’t supported on this device.');let screen;try{screen=await navigator.mediaDevices.getDisplayMedia({video:true,preferCurrentTab:true})}catch{return}
+const ac=new AudioContext,out=ac.createMediaStreamDestination();for(const v of document.querySelectorAll('#videos video'))v.srcObject?.getAudioTracks().forEach(t=>ac.createMediaStreamSource(new MediaStream([t])).connect(out));
+const parts=[];recorder=new MediaRecorder(new MediaStream([...screen.getVideoTracks(),...out.stream.getAudioTracks()]));recorder.ondataavailable=e=>parts.push(e.data);
+recorder.onstop=()=>{screen.getTracks().forEach(t=>t.stop());ac.close();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts,{type:recorder.mimeType}));a.download='meeting.'+(recorder.mimeType.includes('mp4')?'mp4':'webm');a.click();recorder=null;state.rec=false;sync()};
+screen.getVideoTracks()[0].onended=()=>recorder?.stop();recorder.start(1000);state.rec=true;sync();toast('Recording. Everyone can see the REC badge.')}
+onkeydown=e=>{const k={KeyM:'mic',KeyV:'cam',KeyH:'hand'}[e.code];if(e.altKey&&k&&joined){e.preventDefault();toggle(k)}};
+const quotes=['Take a breath. You’ve got this.','Good talks start with good listening.','Progress, not perfection.','Slow down, breathe, and begin again.','Make today a little more beautiful.'];
+async function home(){if(joined)return;const list=await api('home');$('#recent').innerHTML=list.map(m=>`<p><button onclick="$('#code').value='${m.code}'">${m.code}</button> <small>${m.live?'🟢 '+m.live+' in call':'⚪ quiet'} · ${new Date(m.at).toLocaleDateString()}</small></p>`).join('')||'<small>No meetings yet. Create your first room 🌱</small>'}
+function askNotify(){if(!window.Notification)return toast('Alerts aren’t supported here.');Notification.requestPermission().then(p=>toast(p==='granted'?'Alerts on 🔔':'Alerts are blocked in your browser.'))}
+function alertMe(m){if(document.hidden&&window.Notification?.permission==='granted')try{new Notification('MeetSpace',{body:m})}catch{}}
+const unsafe=n=>/\.(exe|bat|cmd|com|scr|msi|sh|ps1|vbs|js|jar|apk|html?|svg)$/i.test(n);
+function enter(){$('#hello').textContent='Hello, '+me+' 🌷';$('#quote').textContent=quotes[new Date().getDate()%quotes.length];home();setInterval(home,8000);sessionStorage.setItem('s',JSON.stringify([token,me]));$('#code').value=new URLSearchParams(location.search).get('room')||'';if(!$('#code').value)newCode();media()}
+const saved=sessionStorage.getItem('s');if(saved){[token,me]=JSON.parse(saved);enter()}else login(enter);
+</script>

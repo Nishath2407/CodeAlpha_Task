@@ -1,0 +1,37 @@
+:root{--ink:#3b2a4a;--pink:#ff9ecb;--lilac:#cdb4ff;--mint:#b8f2d8;--butter:#fff1a8;--paper:#fff9fd}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;color:var(--ink);font:600 15px/1.5 Nunito,system-ui,sans-serif;background:linear-gradient(135deg,#ffe0f0,#e6dcff,#d9fbea);background-attachment:fixed}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;margin:0 0 8px}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 20px}
+button,input,select{font:inherit;color:var(--ink);border:2px solid var(--ink);border-radius:99px;padding:8px 16px;background:#fff}
+button{background:var(--lilac);cursor:pointer;box-shadow:0 4px 0 var(--ink)}button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.off{background:var(--pink)}.on{background:var(--mint)}:focus-visible{outline:3px solid #7c4dff;outline-offset:3px}
+.box,dialog,#side,#boardWrap{background:var(--paper);border:2px solid var(--ink);border-radius:26px;box-shadow:6px 6px 0 #3b2a4a33;padding:16px}
+#lobby{max-width:520px;margin:4vh auto;text-align:center}#lobby input{margin:6px}
+video{width:100%;height:100%;object-fit:cover;border-radius:20px;background:var(--ink)}.mirror{transform:scaleX(-1)}
+#room{display:flex;gap:14px;padding:0 14px 100px;align-items:flex-start}#main{flex:1;min-width:0}
+#videos{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.tile{position:relative;aspect-ratio:16/10;border:3px solid var(--ink);border-radius:24px;overflow:hidden;background:var(--ink)}
+.tile.screen{grid-column:1/-1;aspect-ratio:16/9}.tile.screen video{object-fit:contain;transform:none}
+.tag{position:absolute;left:10px;bottom:10px;background:var(--butter);border-radius:99px;padding:2px 12px}
+#side{width:300px;height:calc(100vh - 170px);display:flex;flex-direction:column}#side>section{flex:1;overflow:auto;overflow-wrap:anywhere}
+#bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw;background:var(--paper);border:2px solid var(--ink);border-radius:30px;padding:10px}
+#boardWrap{margin-top:12px}canvas{width:100%;background:#fff;border:2px dashed var(--ink);border-radius:18px;touch-action:none}
+.toast{position:fixed;top:14px;right:14px;z-index:9;background:var(--butter);border:2px solid var(--ink);border-radius:18px;padding:8px 16px}
+.pop{position:fixed;bottom:100px;z-index:9;font-size:42px;animation:up 2.5s forwards;pointer-events:none}@keyframes up{to{transform:translateY(-60vh);opacity:0}}
+dialog input{width:100%;margin-bottom:10px}
+@media(max-width:800px){#room{flex-direction:column;padding-bottom:160px}#side{width:100%;height:320px}#main{width:100%}}
+@media(prefers-reduced-motion:reduce){.pop{animation-duration:.01s}}
+.tile{cursor:pointer;transition:box-shadow .2s}.tile[data-pin]{grid-column:1/-1;order:-1}.tile[data-talk]{box-shadow:0 0 0 6px #4ee3a0}
+#knocks{position:fixed;top:70px;right:14px;z-index:8;display:grid;gap:10px}
+body.night{background:linear-gradient(135deg,#2a1b4a,#46245a,#1c3b4d);color:#fff}body.night .box,body.night #side,body.night #bar,body.night #boardWrap{color:var(--ink)}
+header h2::after{content:' ✨';display:inline-block;animation:tw 2s ease-in-out infinite alternate}@keyframes tw{to{transform:scale(1.4) rotate(20deg)}}
+
+:root{--ink:#3d4a42;--pink:#f5cdd6;--lilac:#dcd3f2;--mint:#c6dcc0;--butter:#f6e8d2;--paper:#fff9efd9}
+body{background:linear-gradient(135deg,#ffe0f0,#e6dcff,#d9fbea) fixed}body.night{background:linear-gradient(135deg,#2a1b4a,#46245a,#1c3b4d) fixed}h1,h2,h3{font-family:Fraunces,Georgia,serif}
+.box,dialog,#side,#bar,#boardWrap{border:1px solid #fff;box-shadow:0 12px 34px #3d4a4226;backdrop-filter:blur(16px)}
+button,input,select{border:1px solid #3d4a4233}button{box-shadow:0 3px 10px #3d4a4222;transition:transform .2s}button:hover{transform:translateY(-2px)}
+.tile{border:3px solid #fff9ef}#lobby{max-width:920px}.home{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.float{position:fixed;z-index:-1;font-size:28px;animation:bob 7s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(-22px) rotate(12deg)}}
+#lobby,#room{animation:fade .5s}@keyframes fade{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
